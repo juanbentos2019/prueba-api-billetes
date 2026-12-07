@@ -1,6 +1,3 @@
-const DAILY_LIMIT = 10;
-const STORAGE_KEY_PREFIX = 'billetes_api_daily_quota_';
-
 const apiUrlEl = document.getElementById('apiUrl');
 const apiKeyEl = document.getElementById('apiKey');
 const monedaEntradaEl = document.getElementById('monedaEntrada');
@@ -12,55 +9,71 @@ const btnConsultar = document.getElementById('btnConsultar');
 const btnSoloEntrada = document.getElementById('btnSoloEntrada');
 const btnSoloSalida = document.getElementById('btnSoloSalida');
 
-function getTodayKey() {
-    const today = new Date().toISOString().slice(0, 10);
-    const prefix = apiKeyEl.value.trim().slice(0, 17) || 'anon';
-    return `${STORAGE_KEY_PREFIX}${today}_${prefix}`;
-}
-
-function getCallsToday() {
-    const raw = localStorage.getItem(getTodayKey());
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-}
-
-function incrementCallsToday() {
-    const next = getCallsToday() + 1;
-    localStorage.setItem(getTodayKey(), String(next));
-    renderQuota();
-    return next;
-}
-
-function renderQuota() {
-    const used = getCallsToday();
-    quotaCounterEl.textContent = `${used} / ${DAILY_LIMIT}`;
-    quotaCounterEl.classList.toggle('limit-reached', used >= DAILY_LIMIT);
-}
+let lastQuota = null;
+let quotaTimer = null;
 
 function showStatus(message, type = 'info') {
     statusMsgEl.textContent = message;
     statusMsgEl.className = `status ${type}`;
 }
 
-function canMakeRequest() {
+function renderQuota(quota) {
+    lastQuota = quota;
+    if (!quota) {
+        quotaCounterEl.textContent = '—';
+        quotaCounterEl.classList.remove('limit-reached');
+        return;
+    }
+
+    const dailyText =
+        quota.dailyLimit !== null
+            ? `${quota.usedToday} / ${quota.dailyLimit}`
+            : `${quota.usedToday} / ∞`;
+
+    const totalSuffix =
+        quota.totalLimit !== null ? ` (Cupo: ${quota.usedTotal}/${quota.totalLimit})` : '';
+
+    quotaCounterEl.textContent = `${dailyText}${totalSuffix}`;
+
+    const reachedDaily = quota.dailyLimit !== null && quota.usedToday >= quota.dailyLimit;
+    const reachedTotal = quota.totalLimit !== null && quota.usedTotal >= quota.totalLimit;
+    quotaCounterEl.classList.toggle('limit-reached', reachedDaily || reachedTotal);
+}
+
+async function refreshQuota() {
     const apiKey = apiKeyEl.value.trim();
     if (!apiKey) {
-        showStatus('Ingresá tu API Key (bdm_live_...) antes de consultar.', 'error');
-        return false;
+        renderQuota(null);
+        return null;
     }
-    if (getCallsToday() >= DAILY_LIMIT) {
-        showStatus(`Alcanzaste el límite de ${DAILY_LIMIT} llamadas por día en esta prueba.`, 'error');
-        return false;
+
+    const baseUrl = apiUrlEl.value.replace(/\/$/, '');
+    try {
+        const res = await fetch(`${baseUrl}/api/public/quota`, {
+            method: 'GET',
+            cache: 'no-store',
+            headers: { Authorization: `Bearer ${apiKey}` },
+        });
+        if (!res.ok) {
+            renderQuota(null);
+            return null;
+        }
+        const quota = await res.json();
+        renderQuota(quota);
+        return quota;
+    } catch {
+        return null;
     }
-    return true;
 }
 
 async function callApi(path) {
-    if (!canMakeRequest()) return null;
+    const apiKey = apiKeyEl.value.trim();
+    if (!apiKey) {
+        showStatus('Ingresá tu API Key (bdm_live_...) antes de consultar.', 'error');
+        return null;
+    }
 
     const baseUrl = apiUrlEl.value.replace(/\/$/, '');
-    const apiKey = apiKeyEl.value.trim();
-
     const response = await fetch(`${baseUrl}${path}`, {
         method: 'GET',
         headers: {
@@ -68,9 +81,9 @@ async function callApi(path) {
         },
     });
 
-    incrementCallsToday();
-
     const data = await response.json();
+    await refreshQuota();
+
     if (!response.ok) {
         throw new Error(data.error || `Error HTTP ${response.status}`);
     }
@@ -106,7 +119,11 @@ async function loadCurrencySummary(side, currencyCode) {
             denomsEl.appendChild(btn);
         }
 
-        showStatus(`Consulta exitosa. Te quedan ${Math.max(0, DAILY_LIMIT - getCallsToday())} llamadas hoy.`, 'info');
+        const remainingMsg =
+            lastQuota && lastQuota.dailyLimit !== null
+                ? ` Te quedan ${Math.max(0, lastQuota.dailyLimit - lastQuota.usedToday)} llamadas hoy.`
+                : '';
+        showStatus(`Consulta exitosa.${remainingMsg}`, 'info');
     } catch (err) {
         denomsEl.innerHTML = '';
         showStatus(err.message || 'Error al consultar la API.', 'error');
@@ -163,7 +180,11 @@ async function loadDenomination(side, currencyCode, denominacion) {
             viewerEl.appendChild(card);
         }
 
-        showStatus(`Billete cargado. Te quedan ${Math.max(0, DAILY_LIMIT - getCallsToday())} llamadas hoy.`, 'info');
+        const remainingMsg =
+            lastQuota && lastQuota.dailyLimit !== null
+                ? ` Te quedan ${Math.max(0, lastQuota.dailyLimit - lastQuota.usedToday)} llamadas hoy.`
+                : '';
+        showStatus(`Billete cargado.${remainingMsg}`, 'info');
     } catch (err) {
         viewerEl.innerHTML = '';
         showStatus(err.message || 'Error al cargar el billete.', 'error');
@@ -172,9 +193,7 @@ async function loadDenomination(side, currencyCode, denominacion) {
 
 btnConsultar.addEventListener('click', async () => {
     await loadCurrencySummary('Entrada', monedaEntradaEl.value);
-    if (getCallsToday() < DAILY_LIMIT) {
-        await loadCurrencySummary('Salida', monedaSalidaEl.value);
-    }
+    await loadCurrencySummary('Salida', monedaSalidaEl.value);
 });
 
 btnSoloEntrada.addEventListener('click', () => {
@@ -185,5 +204,9 @@ btnSoloSalida.addEventListener('click', () => {
     loadCurrencySummary('Salida', monedaSalidaEl.value);
 });
 
-apiKeyEl.addEventListener('input', renderQuota);
-renderQuota();
+apiKeyEl.addEventListener('input', () => {
+    clearTimeout(quotaTimer);
+    quotaTimer = setTimeout(refreshQuota, 350);
+});
+
+apiUrlEl.addEventListener('change', refreshQuota);
