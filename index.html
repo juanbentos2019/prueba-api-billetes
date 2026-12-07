@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Prueba de API — Billetes del Mundo</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <div class="container">
+        <header class="card header">
+            <div>
+                <span class="badge">Cliente Externo · HTML + JavaScript</span>
+                <h1>Prueba de API de Billetes</h1>
+                <p class="subtitle">
+                    Consultá billetes vigentes de moneda de entrada y moneda de salida usando tu API Key.
+                </p>
+            </div>
+            <div class="quota-box">
+                <span class="quota-label">Llamadas hoy (límite local)</span>
+                <strong id="quotaCounter" class="quota-value">0 / 10</strong>
+            </div>
+        </header>
+
+        <section class="card form-card">
+            <div class="grid-2">
+                <div class="field">
+                    <label for="apiUrl">Servidor API</label>
+                    <select id="apiUrl">
+                        <option value="https://billetes-pro1.vercel.app">Producción (https://billetes-pro1.vercel.app)</option>
+                        <option value="http://localhost:3000">Local (http://localhost:3000)</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="apiKey">API Key (Bearer)</label>
+                    <input
+                        id="apiKey"
+                        type="password"
+                        autocomplete="off"
+                        placeholder="Pegá tu clave bdm_live_..."
+                    />
+                </div>
+            </div>
+
+            <div class="grid-3">
+                <div class="field">
+                    <label for="monedaEntrada">Moneda de Entrada (ISO)</label>
+                    <select id="monedaEntrada">
+                        <option value="UYU">UYU — Peso uruguayo</option>
+                        <option value="USD">USD — Dólar estadounidense</option>
+                        <option value="ARS">ARS — Peso argentino</option>
+                        <option value="BRL">BRL — Real brasileño</option>
+                        <option value="EUR">EUR — Euro</option>
+                        <option value="PYG">PYG — Guaraní paraguayo</option>
+                        <option value="CLP">CLP — Peso chileno</option>
+                        <option value="PEN">PEN — Sol peruano</option>
+                        <option value="GBP">GBP — Libra esterlina</option>
+                        <option value="CHF">CHF — Franco suizo</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="monedaSalida">Moneda de Salida (ISO)</label>
+                    <select id="monedaSalida">
+                        <option value="USD" selected>USD — Dólar estadounidense</option>
+                        <option value="UYU">UYU — Peso uruguayo</option>
+                        <option value="BRL">BRL — Real brasileño</option>
+                        <option value="ARS">ARS — Peso argentino</option>
+                        <option value="EUR">EUR — Euro</option>
+                        <option value="PYG">PYG — Guaraní paraguayo</option>
+                        <option value="CLP">CLP — Peso chileno</option>
+                        <option value="PEN">PEN — Sol peruano</option>
+                        <option value="GBP">GBP — Libra esterlina</option>
+                        <option value="CHF">CHF — Franco suizo</option>
+                    </select>
+                </div>
+
+                <div class="field actions-end">
+                    <button id="btnConsultar" type="button" class="btn-primary">
+                        Consultar ambas monedas
+                    </button>
+                </div>
+            </div>
+
+            <div id="statusMsg" class="status hidden"></div>
+        </section>
+
+        <section class="panels-grid">
+            <article class="card currency-panel">
+                <div class="panel-header">
+                    <h2>Moneda de Entrada: <span id="titleEntrada">—</span></h2>
+                    <button id="btnSoloEntrada" type="button" class="btn-secondary">Cargar solo entrada</button>
+                </div>
+                <div id="denomsEntrada" class="denom-list">
+                    <p class="empty">Ingresá tu API Key y presioná consultar.</p>
+                </div>
+                <div id="viewerEntrada" class="viewer"></div>
+            </article>
+
+            <article class="card currency-panel">
+                <div class="panel-header">
+                    <h2>Moneda de Salida: <span id="titleSalida">—</span></h2>
+                    <button id="btnSoloSalida" type="button" class="btn-secondary">Cargar solo salida</button>
+                </div>
+                <div id="denomsSalida" class="denom-list">
+                    <p class="empty">Ingresá tu API Key y presioná consultar.</p>
+                </div>
+                <div id="viewerSalida" class="viewer"></div>
+            </article>
+        </section>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
