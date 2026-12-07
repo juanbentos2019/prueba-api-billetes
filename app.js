@@ -14,7 +14,8 @@ const btnSoloSalida = document.getElementById('btnSoloSalida');
 
 function getTodayKey() {
     const today = new Date().toISOString().slice(0, 10);
-    return `${STORAGE_KEY_PREFIX}${today}`;
+    const prefix = apiKeyEl.value.trim().slice(0, 17) || 'anon';
+    return `${STORAGE_KEY_PREFIX}${today}_${prefix}`;
 }
 
 function getCallsToday() {
@@ -184,4 +185,5 @@ btnSoloSalida.addEventListener('click', () => {
     loadCurrencySummary('Salida', monedaSalidaEl.value);
 });
 
+apiKeyEl.addEventListener('input', renderQuota);
 renderQuota();
